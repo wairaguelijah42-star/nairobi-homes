@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  role          String    // "tenant" | "landlord"
+  password      String?
+  idVerified    Boolean   @default(false)
+  kycStatus     String    @default("pending") // "pending" | "verified" | "rejected"
+  walletBalance Float     @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  properties    Property[]
+  bookings      Booking[] @relation("TenantBookings")
+  landlordBookings Booking[] @relation("LandlordBookings")
+  reviews       Review[]
+}
+
+model Property {
+  id          String   @id @default(cuid())
+  title       String
+  price       Float
+  location    String
+  type        String
+  bedrooms    Int
+  bathrooms   Int
+  image       String
+  description String
+  amenities   String   // Stored as JSON string or comma-separated
+  isAvailable Boolean  @default(true)
+  rating      Float    @default(0)
+  reviewsCount Int     @default(0)
+  lat         Float?
+  lng         Float?
+  lastReviewedDate DateTime?
+  isVerified  Boolean  @default(false)
+  
+  // New Fields
+  furnishing      String?  @default("Unfurnished")
+  interiorImages  String?  @default("[]") // JSON String
+  airbnbDetails   String?  // JSON String for Airbnb specific data
+  
+  landlordId  String
+  landlord    User     @relation(fields: [landlordId], references: [id])
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  rooms       Room[]
+  bookings    Booking[]
+  reviews     Review[]
+  inspections InspectionLog[]
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  name        String
+  description String
+  size        String
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model Booking {
+  id            String   @id @default(cuid())
+  dateRequested DateTime @default(now())
+  bookingDate   DateTime
+  moveInDate    DateTime?
+  status        String   @default("pending") // "pending" | "approved" | "rejected"
+  notes         String?
+  paymentMethod String?
+  paymentStatus String?  @default("pending") // "pending" | "paid" | "failed"
+
+  tenantId      String
+  tenant        User     @relation("TenantBookings", fields: [tenantId], references: [id])
+  
+  landlordId    String
+  landlord      User     @relation("LandlordBookings", fields: [landlordId], references: [id])
+
+  propertyId    String
+  property      Property @relation(fields: [propertyId], references: [id])
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  rating      Int
+  comment     String
+  createdAt   DateTime @default(now())
+  
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+}
+
+model InspectionLog {
+  id          String   @id @default(cuid())
+  date        DateTime
+  notes       String
+  photos      String   // JSON string of URLs
+  
+  propertyId  String
+  property    Property @relation(fields: [propertyId], references: [id])
+}
